@@ -1,46 +1,38 @@
 <?php
-/**
- * Учебная версия файла.
- * Добавлены поясняющие комментарии и заготовки для типизации.
- * Проверяйте совместимость перед использованием в продакшене.
- */
-$pageTitle = 'Категории'; // заголовок страницы (string)
-// подключаем шаблон админ-панели (проверка прав админа + $currentUser)
+$pageTitle = 'Категории';
 require_once __DIR__ . '/includes/admin_layout.php';
-// раздел доступен только супер-администратору
-if (!isSuperAdmin()) { header('Location: index.php?error=access'); exit; }
-$db = getDB(); // соединение с БД (PDO)
+if (!isAdmin()) { header('Location: index.php?error=access'); exit; }
+$db = getDB();
 
-$success = $error = ''; // сообщения об успехе/ошибке (string)
+$success = $error = '';
 
-// --- Добавление новой категории ---
+// Добавление категории
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_cat'])) {
-    if (!verifyCsrf($_POST['csrf_token'] ?? '')) { // проверка CSRF-токена
+    if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
         $error = 'Ошибка безопасности.';
     } else {
-        $name  = trim($_POST['name'] ?? '');         // название категории (string)
-        $desc  = trim($_POST['description'] ?? '');  // описание (string)
-        $color = $_POST['color'] ?? '#6366f1';       // цвет бейджа в HEX, по умолчанию фиолетовый (string)
-        if (strlen($name) < 2) { // название минимум 2 символа
+        $name  = trim($_POST['name'] ?? '');
+        $desc  = trim($_POST['description'] ?? '');
+        $color = $_POST['color'] ?? '#6366f1';
+        if (strlen($name) < 2) {
             $error = 'Название слишком короткое.';
         } else {
             $db->prepare("INSERT INTO categories (name, description, color) VALUES (?,?,?)")
-               ->execute([$name, $desc, $color]); // создаём категорию
+               ->execute([$name, $desc, $color]);
             $success = "Категория «$name» добавлена.";
         }
     }
 }
 
-// --- Удаление категории (по ссылке с GET-параметром) ---
+// Удаление
 if (isset($_GET['delete'])) {
-    $delId = (int)$_GET['delete']; // id удаляемой категории (int)
-    if (verifyCsrf($_GET['csrf'] ?? '')) { // CSRF-токен передаётся в самой ссылке
-        $db->prepare("DELETE FROM categories WHERE id=?")->execute([$delId]); // удаляем категорию
+    $delId = (int)$_GET['delete'];
+    if (verifyCsrf($_GET['csrf'] ?? '')) {
+        $db->prepare("DELETE FROM categories WHERE id=?")->execute([$delId]);
         $success = 'Категория удалена.';
     }
 }
 
-// список категорий с числом привязанных заявок (array)
 $cats = $db->query("
     SELECT c.*, COUNT(t.id) as ticket_count
     FROM categories c LEFT JOIN tickets t ON t.category_id = c.id

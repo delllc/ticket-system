@@ -1,16 +1,9 @@
 <?php
-/**
- * Учебная версия файла.
- * Добавлены поясняющие комментарии и заготовки для типизации.
- * Проверяйте совместимость перед использованием в продакшене.
- */
-$pageTitle = 'Заявка'; // заголовок страницы (string)
-// подключаем общий шаблон (проверка входа + $currentUser)
+$pageTitle = 'Заявка';
 require_once __DIR__ . '/includes/layout.php';
-$db = getDB(); // соединение с БД (PDO)
+$db = getDB();
 
-$id = (int)($_GET['id'] ?? 0); // id запрашиваемой заявки (int)
-// тянем заявку вместе с категорией, автором и исполнителем (через self-join users)
+$id = (int)($_GET['id'] ?? 0);
 $stmt = $db->prepare("
     SELECT t.*, c.name as cat_name,
            u.full_name as author_name, u.username as author_username,
@@ -22,37 +15,35 @@ $stmt = $db->prepare("
     WHERE t.id = ?
 ");
 $stmt->execute([$id]);
-$ticket = $stmt->fetch(); // данные заявки (array|false)
+$ticket = $stmt->fetch();
 
-if (!$ticket) { echo '<p>Заявка не найдена.</p></main></div></body></html>'; exit; } // заявки нет — выходим
+if (!$ticket) { echo '<p>Заявка не найдена.</p></main></div></body></html>'; exit; }
 
-// доступ к заявке только у её автора или у администратора
+// Только владелец или админ
 if ($ticket['user_id'] !== $currentUser['id'] && !isAdmin()) {
-    header('Location: tickets.php?error=access'); // чужая заявка — редирект с ошибкой доступа
+    header('Location: tickets.php?error=access');
     exit;
 }
 
-// --- Добавление комментария к заявке ---
-$commentError = ''; // текст ошибки добавления комментария (string)
+// Добавление комментария
+$commentError = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_comment'])) {
-    if (!verifyCsrf($_POST['csrf_token'] ?? '')) { // проверка CSRF-токена
+    if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
         $commentError = 'Ошибка безопасности.';
     } else {
-        $comment = trim($_POST['comment'] ?? ''); // текст комментария (string)
-        if (strlen($comment) < 2) { // слишком короткий комментарий
+        $comment = trim($_POST['comment'] ?? '');
+        if (strlen($comment) < 2) {
             $commentError = 'Комментарий слишком короткий.';
         } else {
-            // сохраняем комментарий от текущего пользователя
             $stmt2 = $db->prepare("INSERT INTO ticket_comments (ticket_id, user_id, comment) VALUES (?, ?, ?)");
             $stmt2->execute([$id, $currentUser['id'], $comment]);
-            // PRG-паттерн: редирект после POST к якорю #comments (защита от повторной отправки)
             header("Location: ticket_detail.php?id=$id#comments");
             exit;
         }
     }
 }
 
-// --- Загрузка списка комментариев заявки ---
+// Получение комментариев
 $comments = $db->prepare("
     SELECT tc.*, u.full_name, u.username, u.role
     FROM ticket_comments tc
@@ -61,9 +52,8 @@ $comments = $db->prepare("
     ORDER BY tc.created_at ASC
 ");
 $comments->execute([$id]);
-$commentList = $comments->fetchAll(); // комментарии в хронологическом порядке (array)
+$commentList = $comments->fetchAll();
 
-// словари «код → подпись» для статусов и приоритетов (array<string,string>)
 $statusLabels = ['open'=>'Открыта','in_progress'=>'В работе','resolved'=>'Решена','closed'=>'Закрыта'];
 $prioLabels   = ['low'=>'Низкий','medium'=>'Средний','high'=>'Высокий','critical'=>'Критический'];
 ?>

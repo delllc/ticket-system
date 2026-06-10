@@ -1,48 +1,44 @@
 <?php
-/**
- * Учебная версия файла.
- * Добавлены поясняющие комментарии и заготовки для типизации.
- * Проверяйте совместимость перед использованием в продакшене.
- */
-// includes/config.php — глобальная конфигурация приложения и точка подключения к БД
+define('DB_HOST',    'localhost');
+define('DB_USER',    'root');
+define('DB_PASS',    '');
+define('DB_NAME',    'ticket_system');
+define('DB_CHARSET', 'utf8mb4');
+define('APP_NAME',   'TicketDesk');
+define('SESSION_LIFETIME', 3600);
 
-// --- Параметры подключения к MySQL ---
-define('DB_HOST', 'localhost');     // хост сервера БД (string)
-define('DB_USER', 'root');          // имя пользователя БД (string)
-define('DB_PASS', '');              // пароль пользователя БД (string)
-define('DB_NAME', 'ticket_system'); // имя базы данных (string)
-define('DB_CHARSET', 'utf8mb4');    // кодировка соединения, поддерживает эмодзи (string)
+// Автоопределение базового URL.
+// Работает на http://localhost/ticket-system/  →  BASE = "/ticket-system"
+// Работает на http://ticket-system/            →  BASE = ""
+function detectBase(): string {
+    $host   = $_SERVER['HTTP_HOST']   ?? 'localhost';
+    $script = $_SERVER['SCRIPT_NAME'] ?? '/index.php';
+    // Если хост — просто "localhost" или IP, берём первый сегмент пути как папку проекта
+    if ($host === 'localhost' || preg_match('/^\d+\.\d+\.\d+\.\d+$/', $host)) {
+        $seg = explode('/', ltrim($script, '/'))[0] ?? '';
+        return $seg ? '/' . $seg : '';
+    }
+    // Если хост — доменное имя (ticket-system, mysite.ru и т.д.) — путь не нужен
+    return '';
+}
+define('BASE', detectBase());
 
-// --- Параметры самого приложения ---
-define('APP_NAME', 'TicketDesk');                     // отображаемое название приложения (string)
-define('APP_URL', 'http://localhost/ticket-system');  // базовый URL приложения (string)
-define('SESSION_LIFETIME', 3600); // время жизни сессии в секундах = 1 час (int)
-
-/**
- * Возвращает единственное (singleton) подключение к БД через PDO.
- * Отвечает за: ленивое создание соединения и его переиспользование между вызовами.
- * @return PDO готовый объект соединения с базой данных
- */
 function getDB(): PDO {
-    static $pdo = null; // кэш соединения между вызовами в рамках одного запроса (PDO|null)
-    if ($pdo === null) { // создаём соединение только при первом обращении
+    static $pdo = null;
+    if ($pdo === null) {
         try {
-            // строка подключения DSN для драйвера mysql (string)
-            $dsn = "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=" . DB_CHARSET;
-            // настройки поведения PDO (array)
-            $options = [
-                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,   // бросать исключения при ошибках SQL
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,         // возвращать строки как ассоц. массивы
-                PDO::ATTR_EMULATE_PREPARES   => false,                   // реальные подготовленные запросы (защита от SQL-инъекций)
-            ];
-            $pdo = new PDO($dsn, DB_USER, DB_PASS, $options); // открываем соединение (PDO)
+            $dsn = "mysql:host=".DB_HOST.";dbname=".DB_NAME.";charset=".DB_CHARSET;
+            $pdo = new PDO($dsn, DB_USER, DB_PASS, [
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES   => false,
+            ]);
         } catch (PDOException $e) {
-            // при сбое подключения показываем понятное сообщение и прерываем выполнение
             die('<div style="font-family:monospace;padding:20px;background:#fee2e2;color:#991b1b;border-radius:8px;margin:20px">
-                <strong>Ошибка подключения к БД:</strong> ' . htmlspecialchars($e->getMessage()) . '
-                <br><br>Проверьте настройки в <code>includes/config.php</code>
+                <b>Ошибка подключения к БД:</b> '.htmlspecialchars($e->getMessage()).'<br><br>
+                Проверьте <code>includes/config.php</code>
             </div>');
         }
     }
-    return $pdo; // возвращаем готовое (или уже существующее) соединение
+    return $pdo;
 }

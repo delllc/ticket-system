@@ -1,15 +1,9 @@
 <?php
-/**
- * Учебная версия файла.
- * Добавлены поясняющие комментарии и заготовки для типизации.
- * Проверяйте совместимость перед использованием в продакшене.
- */
-$pageTitle = 'Главная'; // заголовок вкладки, используется в шаблоне (string)
-// подключаем общий шаблон: он же проверяет авторизацию и задаёт $currentUser
+$pageTitle = 'Главная';
 require_once __DIR__ . '/includes/layout.php';
-$db = getDB(); // соединение с БД (PDO)
+$db = getDB();
 
-// --- Сводная статистика по заявкам текущего пользователя ---
+// Статистика пользователя
 $stats = $db->prepare("
     SELECT
         COUNT(*) as total,
@@ -19,9 +13,9 @@ $stats = $db->prepare("
     FROM tickets WHERE user_id = ?
 ");
 $stats->execute([$currentUser['id']]);
-$s = $stats->fetch(); // строка со счётчиками total/open/in_progress/resolved (array)
+$s = $stats->fetch();
 
-// --- Последние 5 заявок пользователя для таблицы на главной ---
+// Последние заявки
 $recent = $db->prepare("
     SELECT t.*, c.name as cat_name
     FROM tickets t
@@ -30,9 +24,8 @@ $recent = $db->prepare("
     ORDER BY t.created_at DESC LIMIT 5
 ");
 $recent->execute([$currentUser['id']]);
-$recentTickets = $recent->fetchAll(); // массив последних заявок (array)
+$recentTickets = $recent->fetchAll();
 
-// словари «код → подпись» для статусов и приоритетов (array<string,string>)
 $statusLabels = ['open'=>'Открыта','in_progress'=>'В работе','resolved'=>'Решена','closed'=>'Закрыта'];
 $prioLabels = ['low'=>'Низкий','medium'=>'Средний','high'=>'Высокий','critical'=>'Критический'];
 ?>

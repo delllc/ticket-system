@@ -1,39 +1,31 @@
 <?php
-/**
- * Учебная версия файла.
- * Добавлены поясняющие комментарии и заготовки для типизации.
- * Проверяйте совместимость перед использованием в продакшене.
- */
-$pageTitle = 'Мои заявки'; // заголовок страницы (string)
-// подключаем общий шаблон (проверка входа + $currentUser)
+$pageTitle = 'Мои заявки';
 require_once __DIR__ . '/includes/layout.php';
-$db = getDB(); // соединение с БД (PDO)
+$db = getDB();
 
-// --- Параметры фильтрации из строки запроса ---
-$status   = $_GET['status']   ?? '';        // фильтр по статусу (string)
-$priority = $_GET['priority'] ?? '';        // фильтр по приоритету (string)
-$search   = trim($_GET['search'] ?? '');    // поисковая строка (string)
+// Фильтры
+$status   = $_GET['status']   ?? '';
+$priority = $_GET['priority'] ?? '';
+$search   = trim($_GET['search'] ?? '');
 
-// базовое условие: показываем только заявки текущего пользователя
-$where = ['t.user_id = ?'];          // части условия WHERE (array<string>)
-$params = [$currentUser['id']];      // значения для подстановки в запрос (array)
+$where = ['t.user_id = ?'];
+$params = [$currentUser['id']];
 
-if ($status && in_array($status, ['open','in_progress','resolved','closed'])) { // валидный статус
+if ($status && in_array($status, ['open','in_progress','resolved','closed'])) {
     $where[] = 't.status = ?';
     $params[] = $status;
 }
-if ($priority && in_array($priority, ['low','medium','high','critical'])) { // валидный приоритет
+if ($priority && in_array($priority, ['low','medium','high','critical'])) {
     $where[] = 't.priority = ?';
     $params[] = $priority;
 }
-if ($search) { // поиск по теме и описанию
+if ($search) {
     $where[] = '(t.title LIKE ? OR t.description LIKE ?)';
     $params[] = "%$search%";
     $params[] = "%$search%";
 }
 
-$whereSQL = implode(' AND ', $where); // собранное условие WHERE (string)
-// выборка отфильтрованных заявок с названием категории
+$whereSQL = implode(' AND ', $where);
 $stmt = $db->prepare("
     SELECT t.*, c.name as cat_name
     FROM tickets t
@@ -42,9 +34,8 @@ $stmt = $db->prepare("
     ORDER BY t.created_at DESC
 ");
 $stmt->execute($params);
-$tickets = $stmt->fetchAll(); // список заявок для таблицы (array)
+$tickets = $stmt->fetchAll();
 
-// словари «код → подпись» для статусов и приоритетов (array<string,string>)
 $statusLabels = ['open'=>'Открыта','in_progress'=>'В работе','resolved'=>'Решена','closed'=>'Закрыта'];
 $prioLabels   = ['low'=>'Низкий','medium'=>'Средний','high'=>'Высокий','critical'=>'Критический'];
 ?>

@@ -1,15 +1,9 @@
 <?php
-/**
- * Учебная версия файла.
- * Добавлены поясняющие комментарии и заготовки для типизации.
- * Проверяйте совместимость перед использованием в продакшене.
- */
-$pageTitle = 'Обзор'; // заголовок страницы (string)
-// подключаем шаблон админ-панели (проверка прав админа + $currentUser)
+$pageTitle = 'Обзор';
 require_once __DIR__ . '/includes/admin_layout.php';
-$db = getDB(); // соединение с БД (PDO)
+$db = getDB();
 
-// --- Общая статистика по всем заявкам системы ---
+// Общая статистика
 $statsRow = $db->query("
     SELECT
         COUNT(*) as total,
@@ -19,21 +13,20 @@ $statsRow = $db->query("
         SUM(status='closed') as closed,
         SUM(priority='critical') as critical
     FROM tickets
-")->fetch(); // строка со сводными счётчиками (array)
+")->fetch();
 
-$userCount  = $db->query("SELECT COUNT(*) FROM users WHERE role='user'")->fetchColumn();                 // число обычных пользователей (string|int)
-$adminCount = $db->query("SELECT COUNT(*) FROM users WHERE role IN('admin','superadmin')")->fetchColumn(); // число администраторов (string|int)
+$userCount  = $db->query("SELECT COUNT(*) FROM users WHERE role='user'")->fetchColumn();
+$adminCount = $db->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn();
 
-// --- Последние 8 заявок (всех пользователей) для таблицы обзора ---
+// Последние заявки
 $recent = $db->query("
     SELECT t.*, c.name as cat_name, u.full_name as author_name
     FROM tickets t
     LEFT JOIN categories c ON c.id = t.category_id
     LEFT JOIN users u ON u.id = t.user_id
     ORDER BY t.created_at DESC LIMIT 8
-")->fetchAll(); // массив последних заявок (array)
+")->fetchAll();
 
-// словари «код → подпись» для статусов и приоритетов (array<string,string>)
 $statusLabels = ['open'=>'Открыта','in_progress'=>'В работе','resolved'=>'Решена','closed'=>'Закрыта'];
 $prioLabels   = ['low'=>'Низкий','medium'=>'Средний','high'=>'Высокий','critical'=>'Критический'];
 ?>

@@ -1,27 +1,20 @@
 <?php
-/**
- * Учебная версия файла.
- * Добавлены поясняющие комментарии и заготовки для типизации.
- * Проверяйте совместимость перед использованием в продакшене.
- */
-$pageTitle = 'Создать заявку'; // заголовок страницы (string)
-// подключаем общий шаблон (проверка входа + $currentUser)
+$pageTitle = 'Создать заявку';
 require_once __DIR__ . '/includes/layout.php';
-$db = getDB(); // соединение с БД (PDO)
+$db = getDB();
 
-$error = '';   // текст ошибки валидации (string)
-$success = ''; // текст успеха (string, в этой странице не используется напрямую)
+$error = '';
+$success = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') { // обработка отправки формы создания заявки
-    if (!verifyCsrf($_POST['csrf_token'] ?? '')) { // проверка CSRF-токена
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrf($_POST['csrf_token'] ?? '')) {
         $error = 'Ошибка безопасности.';
     } else {
-        $title    = trim($_POST['title'] ?? '');          // тема заявки (string)
-        $desc     = trim($_POST['description'] ?? '');    // описание заявки (string)
-        $priority = $_POST['priority'] ?? 'medium';       // приоритет, по умолчанию средний (string)
-        $catId    = (int)($_POST['category_id'] ?? 0);    // id категории, 0 = не выбрана (int)
+        $title    = trim($_POST['title'] ?? '');
+        $desc     = trim($_POST['description'] ?? '');
+        $priority = $_POST['priority'] ?? 'medium';
+        $catId    = (int)($_POST['category_id'] ?? 0);
 
-        // последовательная валидация полей перед сохранением
         if (strlen($title) < 5) {
             $error = 'Тема должна быть не менее 5 символов.';
         } elseif (strlen($desc) < 10) {
@@ -29,21 +22,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') { // обработка отправ�
         } elseif (!in_array($priority, ['low','medium','high','critical'])) {
             $error = 'Некорректный приоритет.';
         } else {
-            // вставляем новую заявку от имени текущего пользователя
             $stmt = $db->prepare("
                 INSERT INTO tickets (title, description, priority, category_id, user_id)
                 VALUES (?, ?, ?, ?, ?)
             ");
-            $stmt->execute([$title, $desc, $priority, $catId ?: null, $currentUser['id']]); // 0 → NULL для категории
-            $newId = $db->lastInsertId(); // id созданной заявки (string)
-            // переходим на страницу заявки с пометкой об успешном создании
+            $stmt->execute([$title, $desc, $priority, $catId ?: null, $currentUser['id']]);
+            $newId = $db->lastInsertId();
             header("Location: ticket_detail.php?id=$newId&created=1");
             exit;
         }
     }
 }
 
-// список категорий для выпадающего меню формы (array)
 $cats = $db->query("SELECT * FROM categories ORDER BY name")->fetchAll();
 ?>
 <div class="topbar">
